@@ -429,7 +429,7 @@ public class Organisation implements Serializable {
     this.hierarchyLevel = hierarchyLevel;
   }
 
-  @JsonProperty(value = "allowservicebasedtargeting")
+  @JsonProperty(value = "allowServiceBasedTargeting")
   public Boolean getAllowsServiceBasedTargeting() {
     return allowsServiceBasedTargeting;
   }
