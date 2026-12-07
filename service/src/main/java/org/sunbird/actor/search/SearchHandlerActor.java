@@ -143,11 +143,13 @@ public class SearchHandlerActor extends BaseActor {
     Response response = new Response();
     response.put(JsonKey.RESPONSE, result);
     sender().tell(response, self());
-    generateSearchTelemetryEvent(searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext());
+    generateSearchTelemetryEvent(searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext(), null);
   }
 
   private void handleUserSearch(Request request, Map<String, Object> searchQueryMap,boolean isFieldsRestricted)
           throws Exception {
+    // Telemetry cdata is not a search parameter, so it is taken out before the query is built.
+    List<Map<String, Object>> cdata = getCdata(searchQueryMap.remove(JsonKey.CDATA));
     if (isFieldsRestricted) {
       searchQueryMap.put(JsonKey.FIELDS, Arrays.asList(ProjectUtil.getConfigValue(JsonKey.USER_PUBLIC_SEARCH_API_FIELDS).split(",")));
     }
@@ -230,7 +232,7 @@ public class SearchHandlerActor extends BaseActor {
     response.put(JsonKey.RESPONSE, result);
     sender().tell(response, self());
     generateSearchTelemetryEvent(
-        searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext());
+        searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext(), cdata);
   }
 
   private void updateUserSearchResponseWithOrgLevelRole(
@@ -572,7 +574,8 @@ public class SearchHandlerActor extends BaseActor {
   }
 
   private void generateSearchTelemetryEvent(
-      SearchDTO searchDto, String type, Map<String, Object> result, Map<String, Object> context) {
+      SearchDTO searchDto, String type, Map<String, Object> result, Map<String, Object> context,
+      List<Map<String, Object>> cdata) {
 
     Map<String, Object> params = new HashMap<>();
     params.put(JsonKey.TYPE, type);
@@ -582,6 +585,9 @@ public class SearchHandlerActor extends BaseActor {
     params.put(JsonKey.SIZE, result.get(JsonKey.COUNT));
     params.put(JsonKey.TOPN, generateTopnResult(result)); // need to get topn value from
     // response
+    if (CollectionUtils.isNotEmpty(cdata)) {
+      params.put(JsonKey.CDATA, cdata);
+    }
     Request req = new Request();
     req.setRequest(telemetryRequestForSearch(context, params));
     TelemetryWriter.write(req);
@@ -739,5 +745,32 @@ public class SearchHandlerActor extends BaseActor {
 
       String parentPathId = sb.toString();
       filterMap.put(JsonKey.PARENT_PATH_ID, parentPathId);
+  }
+
+  /**
+   * Accepts cdata as a single {id, type} object or a list of them; entries without both id and type
+   * are dropped.
+   */
+  public static List<Map<String, Object>> getCdata(Object cdataObj) {
+    List<Object> entries = new ArrayList<>();
+    if (cdataObj instanceof List) {
+      entries.addAll((List<Object>) cdataObj);
+    } else if (cdataObj instanceof Map) {
+      entries.add(cdataObj);
+    }
+    List<Map<String, Object>> cdata = new ArrayList<>();
+    for (Object entry : entries) {
+      if (!(entry instanceof Map)) continue;
+      Object id = ((Map<String, Object>) entry).get(JsonKey.ID);
+      Object type = ((Map<String, Object>) entry).get(JsonKey.TYPE);
+      if (id instanceof String && type instanceof String
+              && StringUtils.isNotBlank((String) id) && StringUtils.isNotBlank((String) type)) {
+        Map<String, Object> item = new HashMap<>();
+        item.put(JsonKey.ID, id);
+        item.put(JsonKey.TYPE, type);
+        cdata.add(item);
+      }
+    }
+    return cdata;
   }
 }
