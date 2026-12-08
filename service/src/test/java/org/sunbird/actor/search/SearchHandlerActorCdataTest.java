@@ -56,10 +56,11 @@ public class SearchHandlerActorCdataTest {
     Map<String, Object> result = new HashMap<>();
     result.put(JsonKey.CONTENT, users);
 
-    List<String> topn = SearchHandlerActor.generateTopnResult(result);
+    List<Map<String, Object>> topn = SearchHandlerActor.generateTopnResult(result);
 
     Assert.assertEquals(7, topn.size());
-    Assert.assertEquals("user-2", topn.get(6));
+    Assert.assertEquals(Map.of(JsonKey.IDENTIFIER, "user-1"), topn.get(0));
+    Assert.assertEquals(Map.of(JsonKey.IDENTIFIER, "user-2"), topn.get(6));
     Assert.assertTrue(SearchHandlerActor.generateTopnResult(new HashMap<>()).isEmpty());
   }
 }

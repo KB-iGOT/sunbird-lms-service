@@ -123,8 +123,10 @@ public class SearchHandlerActorTelemetryTest {
     Assert.assertFalse(searchQuery.containsKey(JsonKey.CDATA));
     Assert.assertEquals("ai", params.get(JsonKey.QUERY));
     Assert.assertEquals(36L, params.get(JsonKey.SIZE));
-    Assert.assertEquals(new HashMap<>(), params.get(JsonKey.FILTERS));
-    Assert.assertEquals(List.of("user-1", "user-2"), params.get(JsonKey.TOPN));
+    Assert.assertEquals(filters, params.get(JsonKey.FILTERS));
+    Assert.assertEquals(
+        List.of(Map.of(JsonKey.IDENTIFIER, "user-1"), Map.of(JsonKey.IDENTIFIER, "user-2")),
+        params.get(JsonKey.TOPN));
   }
 
   @Test

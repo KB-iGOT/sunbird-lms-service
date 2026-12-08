@@ -592,11 +592,11 @@ public class SearchHandlerActor extends BaseActor {
   }
 
   /**
-   * Lists the id of every user returned in the response. Public search restricts fields to userId,
-   * so userId is read first with id as the fallback.
+   * Lists every user returned in the response as {identifier: userId}. Public search restricts
+   * fields to userId, so userId is read first with id as the fallback.
    */
-  static List<String> generateTopnResult(Map<String, Object> result) {
-    List<String> topn = new ArrayList<>();
+  static List<Map<String, Object>> generateTopnResult(Map<String, Object> result) {
+    List<Map<String, Object>> topn = new ArrayList<>();
     List<Map<String, Object>> userMapList = (List<Map<String, Object>>) result.get(JsonKey.CONTENT);
     if (userMapList == null) {
       return topn;
@@ -604,7 +604,9 @@ public class SearchHandlerActor extends BaseActor {
     for (Map<String, Object> userMap : userMapList) {
       Object userId = userMap.get(JsonKey.USER_ID) != null ? userMap.get(JsonKey.USER_ID) : userMap.get(JsonKey.ID);
       if (userId instanceof String && StringUtils.isNotBlank((String) userId)) {
-        topn.add((String) userId);
+        Map<String, Object> identifier = new HashMap<>();
+        identifier.put(JsonKey.IDENTIFIER, userId);
+        topn.add(identifier);
       }
     }
     return topn;
