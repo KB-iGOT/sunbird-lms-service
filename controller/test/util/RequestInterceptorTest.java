@@ -2,6 +2,7 @@ package util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.powermock.api.mockito.PowerMockito.mock;
 import static org.powermock.api.mockito.PowerMockito.when;
 
@@ -58,6 +59,13 @@ public class RequestInterceptorTest {
   public void testIsRequestInExcludeLisWithReqUrlNotExists() {
     boolean isurlexits = RequestInterceptor.isRequestInExcludeList("/v1/group/create");
     assertFalse(isurlexits);
+  }
+
+  @Test
+  public void testIsRequestInExcludeListWithSsoIntegrationUserCreate() {
+    boolean isurlexists =
+        RequestInterceptor.isRequestInExcludeList("/v5/cb/user/sso/create");
+    assertTrue(isurlexists);
   }
 
   @Test

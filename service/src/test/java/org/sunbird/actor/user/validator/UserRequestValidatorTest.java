@@ -91,6 +91,142 @@ public class UserRequestValidatorTest {
     }
   }
 
+  private Request initializeSSOIntegrationRequest() {
+    Request request = new Request();
+    Map<String, Object> requestObj = new HashMap<>();
+    requestObj.put(JsonKey.EMAIL, "ssouser@example.com");
+    requestObj.put(JsonKey.ORG_ID, "anyOrgId");
+    requestObj.put(JsonKey.ROLES, Arrays.asList("MDO_ADMIN"));
+    request.setRequest(requestObj);
+    return request;
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestSuccess() {
+    boolean response = false;
+    Request request = initializeSSOIntegrationRequest();
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+      response = true;
+    } catch (ProjectCommonException e) {
+      Assert.assertNull(e);
+    }
+    assertEquals(true, response);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureMissingEmailAndPhone() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().remove(JsonKey.EMAIL);
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.invalidParameter.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureInvalidEmailFormat() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.EMAIL, "not-a-valid-email");
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.dataFormatError.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureMissingOrgId() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().remove(JsonKey.ORG_ID);
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureMissingRoles() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().remove(JsonKey.ROLES);
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureRolesNotAList() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.ROLES, "MDO_ADMIN");
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureInvalidPassword() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.PASSWORD, "weak");
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.passwordValidation.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestDerivesFirstNameFromEmailWhenMissing() {
+    Request request = initializeSSOIntegrationRequest();
+    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    assertEquals("ssouser", request.getRequest().get(JsonKey.FIRST_NAME));
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestDerivesFirstNameFromPhoneWhenEmailAbsent() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().remove(JsonKey.EMAIL);
+    request.getRequest().put(JsonKey.PHONE, "9321234123");
+    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    assertEquals("9321234123", request.getRequest().get(JsonKey.FIRST_NAME));
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestKeepsGivenFirstName() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.FIRST_NAME, "john");
+    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    assertEquals("John", request.getRequest().get(JsonKey.FIRST_NAME));
+  }
+
   @Test
   public void testValidateFieldsNotAllowedFailure() {
     Request request = initailizeRequest();

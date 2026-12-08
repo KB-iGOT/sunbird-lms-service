@@ -166,6 +166,55 @@ public class UserRequestValidator extends BaseRequestValidator {
     validateSourceCreationType(userRequest);
   }
 
+  public void validateSSOIntegrationCreateUserRequest(Request userRequest) {
+    Map<String, Object> request = userRequest.getRequest();
+    if (StringUtils.isBlank((String) request.get(JsonKey.EMAIL))
+        && StringUtils.isBlank((String) request.get(JsonKey.PHONE))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.invalidParameter,
+          MessageFormat.format(
+              ResponseCode.invalidParameter.getErrorMessage(),
+              JsonKey.EMAIL + " or " + JsonKey.PHONE));
+    }
+
+    if (StringUtils.isNotBlank((String) request.get(JsonKey.EMAIL))
+        && !ProjectUtil.isEmailvalid((String) request.get(JsonKey.EMAIL))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.dataFormatError,
+          MessageFormat.format(ResponseCode.dataFormatError.getErrorMessage(), JsonKey.EMAIL));
+    }
+    phoneValidation(userRequest);
+
+    if (StringUtils.isBlank((String) request.get(JsonKey.ORG_ID))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.mandatoryParamsMissing,
+          MessageFormat.format(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.ORG));
+    }
+
+    Object roles = request.get(JsonKey.ROLES);
+    if (!(roles instanceof List) || CollectionUtils.isEmpty((List) roles)) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.mandatoryParamsMissing,
+          MessageFormat.format(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.ROLE));
+    }
+
+    if (StringUtils.isBlank((String) request.get(JsonKey.FIRST_NAME))) {
+      request.put(JsonKey.FIRST_NAME, deriveDefaultFirstName(request));
+    } else {
+      formatFirstName(userRequest);
+    }
+    validatePassword((String) request.get(JsonKey.PASSWORD));
+  }
+
+  private String deriveDefaultFirstName(Map<String, Object> request) {
+    String email = (String) request.get(JsonKey.EMAIL);
+    if (StringUtils.isNotBlank(email) && email.contains("@")) {
+      return email.substring(0, email.indexOf('@'));
+    }
+    String phone = (String) request.get(JsonKey.PHONE);
+    return StringUtils.isNotBlank(phone) ? phone : "User";
+  }
+
   public void validateUserLookupRequest(Request request) {
     checkMandatoryFieldsPresent(request.getRequest(), JsonKey.VALUE, JsonKey.KEY);
     List<String> types = Stream.of(ProjectUtil.UserLookupType.values())
