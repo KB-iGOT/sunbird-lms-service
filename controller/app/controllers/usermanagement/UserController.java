@@ -343,11 +343,6 @@ public class UserController extends BaseController {
     }
 
 
-    /**
-     * email, phone, org (org id), role, group, externalDesignation and externalId. Internally
-     * this reuses the same admin user-creation pipeline (org/role resolution, role-assignment
-     * authorization, Cassandra write, ES sync) as /v5/cb/user/create.
-     */
     public CompletionStage<Result> createSSOIntegrationUser(Http.Request httpRequest) throws JsonProcessingException {
         Map<String, Object> requestMap = new ObjectMapper().readValue(
                 httpRequest.body().asJson().toString(), Map.class);
