@@ -37,4 +37,29 @@ public class SearchHandlerActorCdataTest {
     Assert.assertTrue(SearchHandlerActor.getCdata(null).isEmpty());
     Assert.assertTrue(SearchHandlerActor.getCdata("invalid").isEmpty());
   }
+
+  @Test
+  public void testGenerateTopnResultListsEveryUserId() {
+    Map<String, Object> publicUser = new HashMap<>();
+    publicUser.put(JsonKey.USER_ID, "user-1");
+    Map<String, Object> fullUser = new HashMap<>();
+    fullUser.put(JsonKey.ID, "user-2");
+    Map<String, Object> blankUser = new HashMap<>();
+    blankUser.put(JsonKey.USER_ID, "");
+    List<Map<String, Object>> users = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      users.add(publicUser);
+    }
+    users.add(fullUser);
+    users.add(blankUser);
+    users.add(new HashMap<>());
+    Map<String, Object> result = new HashMap<>();
+    result.put(JsonKey.CONTENT, users);
+
+    List<String> topn = SearchHandlerActor.generateTopnResult(result);
+
+    Assert.assertEquals(7, topn.size());
+    Assert.assertEquals("user-2", topn.get(6));
+    Assert.assertTrue(SearchHandlerActor.generateTopnResult(new HashMap<>()).isEmpty());
+  }
 }

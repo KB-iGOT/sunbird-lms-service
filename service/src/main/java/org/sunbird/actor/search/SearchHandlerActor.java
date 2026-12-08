@@ -30,7 +30,6 @@ import org.sunbird.service.user.impl.UserServiceImpl;
 import org.sunbird.telemetry.dto.TelemetryEnvKey;
 import org.sunbird.telemetry.util.TelemetryWriter;
 import org.sunbird.util.ProjectUtil;
-import org.sunbird.util.PropertiesCache;
 import org.sunbird.util.UserUtility;
 import org.sunbird.util.Util;
 import org.sunbird.util.search.FuzzySearchManager;
@@ -583,8 +582,7 @@ public class SearchHandlerActor extends BaseActor {
     params.put(JsonKey.FILTERS, searchDto.getAdditionalProperties().get(JsonKey.FILTERS));
     params.put(JsonKey.SORT, searchDto.getSortBy());
     params.put(JsonKey.SIZE, result.get(JsonKey.COUNT));
-    params.put(JsonKey.TOPN, generateTopnResult(result)); // need to get topn value from
-    // response
+    params.put(JsonKey.TOPN, generateTopnResult(result));
     if (CollectionUtils.isNotEmpty(cdata)) {
       params.put(JsonKey.CDATA, cdata);
     }
@@ -593,28 +591,23 @@ public class SearchHandlerActor extends BaseActor {
     TelemetryWriter.write(req);
   }
 
-  private List<Map<String, Object>> generateTopnResult(Map<String, Object> result) {
-
+  /**
+   * Lists the id of every user returned in the response. Public search restricts fields to userId,
+   * so userId is read first with id as the fallback.
+   */
+  static List<String> generateTopnResult(Map<String, Object> result) {
+    List<String> topn = new ArrayList<>();
     List<Map<String, Object>> userMapList = (List<Map<String, Object>>) result.get(JsonKey.CONTENT);
-    Integer topN =
-        Integer.parseInt(PropertiesCache.getInstance().getProperty(JsonKey.SEARCH_TOP_N));
-
-    List<Map<String, Object>> list = new ArrayList<>();
-    if (topN < userMapList.size()) {
-      for (int i = 0; i < topN; i++) {
-        Map<String, Object> m = new HashMap<>();
-        m.put(JsonKey.ID, userMapList.get(i).get(JsonKey.ID));
-        list.add(m);
-      }
-    } else {
-
-      for (int i = 0; i < userMapList.size(); i++) {
-        Map<String, Object> m = new HashMap<>();
-        m.put(JsonKey.ID, userMapList.get(i).get(JsonKey.ID));
-        list.add(m);
+    if (userMapList == null) {
+      return topn;
+    }
+    for (Map<String, Object> userMap : userMapList) {
+      Object userId = userMap.get(JsonKey.USER_ID) != null ? userMap.get(JsonKey.USER_ID) : userMap.get(JsonKey.ID);
+      if (userId instanceof String && StringUtils.isNotBlank((String) userId)) {
+        topn.add((String) userId);
       }
     }
-    return list;
+    return topn;
   }
 
   private static Map<String, Object> telemetryRequestForSearch(
@@ -760,7 +753,9 @@ public class SearchHandlerActor extends BaseActor {
     }
     List<Map<String, Object>> cdata = new ArrayList<>();
     for (Object entry : entries) {
-      if (!(entry instanceof Map)) continue;
+      if (!(entry instanceof Map)) {
+        continue;
+      }
       Object id = ((Map<String, Object>) entry).get(JsonKey.ID);
       Object type = ((Map<String, Object>) entry).get(JsonKey.TYPE);
       if (id instanceof String && type instanceof String

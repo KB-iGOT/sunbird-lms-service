@@ -62,9 +62,15 @@ public class SearchHandlerActorTelemetryTest {
     PowerMockito.mockStatic(UserServiceImpl.class);
     UserServiceImpl userService = mock(UserServiceImpl.class);
     when(UserServiceImpl.getInstance()).thenReturn(userService);
+    List<Map<String, Object>> users = new ArrayList<>();
+    for (String userId : List.of("user-1", "user-2")) {
+      Map<String, Object> user = new HashMap<>();
+      user.put(JsonKey.USER_ID, userId);
+      users.add(user);
+    }
     Map<String, Object> result = new HashMap<>();
-    result.put(JsonKey.CONTENT, new ArrayList<>());
-    result.put(JsonKey.COUNT, 0L);
+    result.put(JsonKey.CONTENT, users);
+    result.put(JsonKey.COUNT, 36L);
     when(userService.searchUser(Mockito.any(), Mockito.any())).thenReturn(result);
 
     PowerMockito.mockStatic(OrgServiceImpl.class);
@@ -105,6 +111,7 @@ public class SearchHandlerActorTelemetryTest {
     Map<String, Object> searchQuery = new HashMap<>();
     searchQuery.put(JsonKey.FILTERS, filters);
     searchQuery.put(JsonKey.CDATA, cdata);
+    searchQuery.put(JsonKey.QUERY, "ai");
     Request request = new Request();
     request.setOperation(ActorOperations.USER_PUBLIC_SEARCH.getValue());
     request.setRequest(searchQuery);
@@ -114,6 +121,10 @@ public class SearchHandlerActorTelemetryTest {
 
     Assert.assertEquals(List.of(cdata), params.get(JsonKey.CDATA));
     Assert.assertFalse(searchQuery.containsKey(JsonKey.CDATA));
+    Assert.assertEquals("ai", params.get(JsonKey.QUERY));
+    Assert.assertEquals(36L, params.get(JsonKey.SIZE));
+    Assert.assertEquals(new HashMap<>(), params.get(JsonKey.FILTERS));
+    Assert.assertEquals(List.of("user-1", "user-2"), params.get(JsonKey.TOPN));
   }
 
   @Test
