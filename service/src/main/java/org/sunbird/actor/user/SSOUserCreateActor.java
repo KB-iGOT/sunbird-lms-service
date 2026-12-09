@@ -20,6 +20,7 @@ import org.sunbird.dto.SearchDTO;
 import org.sunbird.exception.ProjectCommonException;
 import org.sunbird.exception.ResponseCode;
 import org.sunbird.keys.JsonKey;
+import org.sunbird.model.organisation.Organisation;
 import org.sunbird.model.user.User;
 import org.sunbird.operations.ActorOperations;
 import org.sunbird.request.Request;
@@ -76,6 +77,9 @@ public class SSOUserCreateActor extends UserBaseActor {
         break;
       case "createUserV5":
         createUserV5ByAdmin(request);
+        break;
+      case "createSSOIntegrationUser":
+        createUserForSSOIntegration(request);
         break;
       case "selfRegisterUserV5":
       case "customRegisterUserV5":
@@ -518,6 +522,67 @@ public class SSOUserCreateActor extends UserBaseActor {
     profileDetails.put(JsonKey.MINISTRY_STATE_ORG_NAME, ministryDetails.get(JsonKey.MINISTRY_STATE_NAME));
     profileDetails.put(JsonKey.MINISTRY_STATE_TYPE, ministryDetails.get(JsonKey.MINISTRY_STATE_TYPE));
     addIfNotEmpty(profileDetails, JsonKey.BP_CO_TRAINER, profileDetailsRequest.get(JsonKey.BP_CO_TRAINER));
+    userMap.put(JsonKey.PROFILE_DETAILS, mapper.writeValueAsString(profileDetails));
+  }
+
+
+  private void createUserForSSOIntegration(Request actorMessage) throws JsonProcessingException {
+    logger.debug(actorMessage.getRequestContext(), "SSOUserCreateActor:createUserForSSOIntegration: starts : ");
+    resolveChannelFromOrgId(actorMessage);
+    String rootOrgId = findRootOrgId(actorMessage);
+    populateRoles(actorMessage, rootOrgId);
+    createProfileDetailsForSSOIntegrationUser(actorMessage);
+    createSSOUser(actorMessage);
+  }
+
+  private void resolveChannelFromOrgId(Request actorMessage) {
+    Map<String, Object> userMap = actorMessage.getRequest();
+    String orgId = (String) userMap.remove(JsonKey.ORG_ID);
+    if (StringUtils.isBlank(orgId)) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.invalidParameter,
+          MessageFormat.format(ResponseCode.invalidParameter.getErrorMessage(), JsonKey.ORG_ID));
+    }
+    Organisation organisation = orgService.getOrgObjById(orgId, actorMessage.getRequestContext());
+    if (organisation == null || StringUtils.isBlank(organisation.getChannel())) {
+      throw new ProjectCommonException(
+          ResponseCode.invalidParameterValue,
+          ProjectUtil.formatMessage(
+              ResponseCode.invalidParameterValue.getErrorMessage(), orgId, JsonKey.ORG_ID),
+          ResponseCode.CLIENT_ERROR.getResponseCode());
+    }
+    userMap.put(JsonKey.CHANNEL, organisation.getChannel());
+  }
+
+  private void createProfileDetailsForSSOIntegrationUser(Request actorMessage) throws JsonProcessingException {
+    Map<String, Object> userMap = actorMessage.getRequest();
+    Map<String, Object> profileDetails = new HashMap<>();
+    Map<String, Object> additionalProperties = new HashMap<>();
+    Map<String, Object> professionalDetails = new HashMap<>();
+
+    addIfNotEmpty(professionalDetails, JsonKey.GROUP, userMap.remove(JsonKey.GROUP));
+    addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_DESIGNATION, userMap.remove(JsonKey.EXTERNAL_DESIGNATION));
+    addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_ID, userMap.remove(JsonKey.EXTERNAL_ID));
+
+    if (!professionalDetails.isEmpty()) {
+      profileDetails.put(JsonKey.PROFESSIONAL_DETAILS, List.of(professionalDetails));
+    }
+    if (!additionalProperties.isEmpty()) {
+      profileDetails.put(JsonKey.ADDITIONAL_PROPERTIES, additionalProperties);
+    }
+
+    profileDetails.put(JsonKey.EMPLOYMENT_DETAILS, Map.of(JsonKey.DEPARTMENT_NAME, userMap.getOrDefault(JsonKey.CHANNEL, "")));
+    profileDetails.put(JsonKey.PROFILE_GROUP_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
+    profileDetails.put(JsonKey.PROFILE_DESIGNATION_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
+    profileDetails.put(JsonKey.PROFILE_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
+    profileDetails.put(JsonKey.MANDATORY_FIELDS_EXISTS, false);
+
+    Map<String, String> ministryDetails = orgService.getMinistryInfoFromChannel(
+        String.valueOf(userMap.get(JsonKey.CHANNEL)), actorMessage.getRequestContext());
+    profileDetails.put(JsonKey.MINISTRY_STATE_ID, ministryDetails.get(JsonKey.MINISTRY_STATE_ID));
+    profileDetails.put(JsonKey.MINISTRY_STATE_ORG_NAME, ministryDetails.get(JsonKey.MINISTRY_STATE_NAME));
+    profileDetails.put(JsonKey.MINISTRY_STATE_TYPE, ministryDetails.get(JsonKey.MINISTRY_STATE_TYPE));
+
     userMap.put(JsonKey.PROFILE_DETAILS, mapper.writeValueAsString(profileDetails));
   }
 

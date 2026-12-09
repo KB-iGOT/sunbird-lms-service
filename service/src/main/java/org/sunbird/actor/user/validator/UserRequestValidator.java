@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.collections.CollectionUtils;
@@ -27,6 +28,8 @@ import org.sunbird.validator.BaseRequestValidator;
 public class UserRequestValidator extends BaseRequestValidator {
 
   private final int ERROR_CODE = ResponseCode.CLIENT_ERROR.getResponseCode();
+  private static final Set<String> SSO_INTEGRATION_ALLOWED_ROLES =
+      Set.of(JsonKey.PUBLIC.toUpperCase(), JsonKey.VOLUNTEER.toUpperCase());
   protected static List<String> typeList = new ArrayList<>();
   private static final LoggerUtil logger = new LoggerUtil(UserRequestValidator.class);
 
@@ -164,6 +167,64 @@ public class UserRequestValidator extends BaseRequestValidator {
   public void validateUserCreateV5(Request userRequest) {
     validateUserCreateV4(userRequest);
     validateSourceCreationType(userRequest);
+  }
+
+  public void validateSSOIntegrationCreateUserRequest(Request userRequest) {
+    Map<String, Object> request = userRequest.getRequest();
+    if (StringUtils.isBlank((String) request.get(JsonKey.EMAIL))
+        && StringUtils.isBlank((String) request.get(JsonKey.PHONE))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.invalidParameter,
+          MessageFormat.format(
+              ResponseCode.invalidParameter.getErrorMessage(),
+              JsonKey.EMAIL + " or " + JsonKey.PHONE));
+    }
+
+    if (StringUtils.isNotBlank((String) request.get(JsonKey.EMAIL))
+        && !ProjectUtil.isEmailvalid((String) request.get(JsonKey.EMAIL))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.dataFormatError,
+          MessageFormat.format(ResponseCode.dataFormatError.getErrorMessage(), JsonKey.EMAIL));
+    }
+    phoneValidation(userRequest);
+
+    if (StringUtils.isBlank((String) request.get(JsonKey.ORG_ID))) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.mandatoryParamsMissing,
+          MessageFormat.format(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.ORG));
+    }
+    Object rolesObj = request.get(JsonKey.ROLES);
+    if (rolesObj != null) {
+      if (!(rolesObj instanceof List)) {
+        ProjectCommonException.throwClientErrorException(
+            ResponseCode.dataTypeError,
+            MessageFormat.format(
+                ResponseCode.dataTypeError.getErrorMessage(), JsonKey.ROLES, JsonKey.LIST));
+      }
+      List<String> roles = (List<String>) rolesObj;
+      if (CollectionUtils.isNotEmpty(roles)) {
+        roles.replaceAll(role -> role == null ? null : role.toUpperCase());
+        List<String> invalidRoles = roles.stream()
+            .filter(role -> !SSO_INTEGRATION_ALLOWED_ROLES.contains(role))
+            .collect(Collectors.toList());
+        if (!invalidRoles.isEmpty()) {
+          ProjectCommonException.throwClientErrorException(
+              ResponseCode.invalidValue,
+              MessageFormat.format(
+                  ResponseCode.invalidValue.getErrorMessage(),
+                  JsonKey.ROLES,
+                  invalidRoles,
+                  SSO_INTEGRATION_ALLOWED_ROLES));
+        }
+      }
+    }
+
+    validateParam(
+        (String) request.get(JsonKey.FIRST_NAME),
+        ResponseCode.mandatoryParamsMissing,
+        JsonKey.FIRST_NAME);
+    formatFirstName(userRequest);
+    validatePassword((String) request.get(JsonKey.PASSWORD));
   }
 
   public void validateUserLookupRequest(Request request) {

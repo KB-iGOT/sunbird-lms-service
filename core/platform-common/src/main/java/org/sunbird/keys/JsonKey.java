@@ -684,12 +684,15 @@ public final class JsonKey {
     public static final String OIL_INDIA_ORG_CHANNEL = "oilIndiaOrgChannel";
     public static final String NTPC_USER_CREATE = "ntpcUserCreate";
     public static final String NTPC_ORG_CHANNEL = "ntpcOrgChannel";
+    public static final String SSO_INTEGRATION_USER_CREATE = "ssoIntegrationUserCreate";
     public static final String PRIMARY_EMAIL = "primaryEmail";
     public static final String DEPARTMENT_NAME = "departmentName";
     public static final String EMPLOYMENT_DETAILS = "employmentDetails";
     public static final String ADDITIONAL_PROPERTIES = "additionalProperties";
     public static final String DESIGNATION = "designation";
     public static final String GROUP = "group";
+    public static final String EXTERNAL_DESIGNATION = "externalDesignation";
+    public static final String ORG = "org";
     public static final String PROFESSIONAL_DETAILS = "professionalDetails";
     public static final String USER_PUBLIC_SEARCH_API_FIELDS = "user_public_search_api_fields";
     public static final String USER_CREATION_REDIS_TTL = "userCreationRedisTTL";
@@ -783,6 +786,7 @@ public final class JsonKey {
     public static final String BP_CO_TRAINER = "bpCoTrainer";
     public static final String EVENT_TYPE_VERIFIED_PROFILE = "VERIFIED_PROFILE";
     public static final String PROFILE_STATUS_VERIFIED = "VERIFIED";
+    public static final String PROFILE_STATUS_NOT_VERIFIED = "NOT-VERIFIED";
 
     private JsonKey() {
     }
