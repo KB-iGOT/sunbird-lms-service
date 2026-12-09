@@ -96,7 +96,7 @@ public class UserRequestValidatorTest {
     Map<String, Object> requestObj = new HashMap<>();
     requestObj.put(JsonKey.EMAIL, "ssouser@example.com");
     requestObj.put(JsonKey.ORG_ID, "anyOrgId");
-    requestObj.put(JsonKey.ROLES, Arrays.asList("MDO_ADMIN"));
+    requestObj.put(JsonKey.ROLES, new ArrayList<>(Arrays.asList(JsonKey.PUBLIC)));
     request.setRequest(requestObj);
     return request;
   }
@@ -160,33 +160,70 @@ public class UserRequestValidatorTest {
   }
 
   @Test
-  public void testValidateSSOIntegrationCreateUserRequestFailureMissingRoles() {
+  public void testValidateSSOIntegrationCreateUserRequestSucceedsWithMissingRoles() {
     Request request = initializeSSOIntegrationRequest();
     request.getRequest().remove(JsonKey.ROLES);
-    boolean exceptionThrown = false;
+    boolean response = false;
     try {
       userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+      response = true;
     } catch (ProjectCommonException e) {
-      exceptionThrown = true;
-      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
-      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+      Assert.assertNull(e);
     }
-    assertEquals(true, exceptionThrown);
+    assertEquals(true, response);
   }
 
   @Test
   public void testValidateSSOIntegrationCreateUserRequestFailureRolesNotAList() {
     Request request = initializeSSOIntegrationRequest();
-    request.getRequest().put(JsonKey.ROLES, "MDO_ADMIN");
+    request.getRequest().put(JsonKey.ROLES, "PUBLIC");
     boolean exceptionThrown = false;
     try {
       userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
     } catch (ProjectCommonException e) {
       exceptionThrown = true;
       assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
-      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+      assertEquals(ResponseCode.dataTypeError.getErrorCode(), e.getErrorCode());
     }
     assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestFailureDisallowedRole() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.ROLES, new ArrayList<>(Arrays.asList("MDO_ADMIN")));
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.invalidValue.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestAcceptsVolunteerRole() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.ROLES, new ArrayList<>(Arrays.asList("VOLUNTEER")));
+    boolean response = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+      response = true;
+    } catch (ProjectCommonException e) {
+      Assert.assertNull(e);
+    }
+    assertEquals(true, response);
+  }
+
+  @Test
+  public void testValidateSSOIntegrationCreateUserRequestUppercasesRoleBeforeValidating() {
+    Request request = initializeSSOIntegrationRequest();
+    request.getRequest().put(JsonKey.ROLES, new ArrayList<>(Arrays.asList("volunteer")));
+    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    assertEquals(
+        Arrays.asList("VOLUNTEER"), request.getRequest().get(JsonKey.ROLES));
   }
 
   @Test

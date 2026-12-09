@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.collections.CollectionUtils;
@@ -27,6 +28,8 @@ import org.sunbird.validator.BaseRequestValidator;
 public class UserRequestValidator extends BaseRequestValidator {
 
   private final int ERROR_CODE = ResponseCode.CLIENT_ERROR.getResponseCode();
+  private static final Set<String> SSO_INTEGRATION_ALLOWED_ROLES =
+      Set.of(JsonKey.PUBLIC.toUpperCase(), JsonKey.VOLUNTEER.toUpperCase());
   protected static List<String> typeList = new ArrayList<>();
   private static final LoggerUtil logger = new LoggerUtil(UserRequestValidator.class);
 
@@ -190,12 +193,30 @@ public class UserRequestValidator extends BaseRequestValidator {
           ResponseCode.mandatoryParamsMissing,
           MessageFormat.format(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.ORG));
     }
-
-    Object roles = request.get(JsonKey.ROLES);
-    if (!(roles instanceof List) || CollectionUtils.isEmpty((List) roles)) {
-      ProjectCommonException.throwClientErrorException(
-          ResponseCode.mandatoryParamsMissing,
-          MessageFormat.format(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.ROLE));
+    Object rolesObj = request.get(JsonKey.ROLES);
+    if (rolesObj != null) {
+      if (!(rolesObj instanceof List)) {
+        ProjectCommonException.throwClientErrorException(
+            ResponseCode.dataTypeError,
+            MessageFormat.format(
+                ResponseCode.dataTypeError.getErrorMessage(), JsonKey.ROLES, JsonKey.LIST));
+      }
+      List<String> roles = (List<String>) rolesObj;
+      if (CollectionUtils.isNotEmpty(roles)) {
+        roles.replaceAll(role -> role == null ? null : role.toUpperCase());
+        List<String> invalidRoles = roles.stream()
+            .filter(role -> !SSO_INTEGRATION_ALLOWED_ROLES.contains(role))
+            .collect(Collectors.toList());
+        if (!invalidRoles.isEmpty()) {
+          ProjectCommonException.throwClientErrorException(
+              ResponseCode.invalidValue,
+              MessageFormat.format(
+                  ResponseCode.invalidValue.getErrorMessage(),
+                  JsonKey.ROLES,
+                  invalidRoles,
+                  SSO_INTEGRATION_ALLOWED_ROLES));
+        }
+      }
     }
 
     if (StringUtils.isBlank((String) request.get(JsonKey.FIRST_NAME))) {
