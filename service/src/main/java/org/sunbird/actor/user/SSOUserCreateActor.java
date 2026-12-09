@@ -557,9 +557,7 @@ public class SSOUserCreateActor extends UserBaseActor {
   private void createProfileDetailsForSSOIntegrationUser(Request actorMessage) throws JsonProcessingException {
     Map<String, Object> userMap = actorMessage.getRequest();
     Map<String, Object> profileDetails = new HashMap<>();
-    Map<String, Object> employmentDetails = Map.of(JsonKey.DEPARTMENT_NAME, userMap.getOrDefault(JsonKey.CHANNEL, ""));
     Map<String, Object> additionalProperties = new HashMap<>();
-    List<Map<String, Object>> professionalDetailsList = new ArrayList<>();
     Map<String, Object> professionalDetails = new HashMap<>();
 
     addIfNotEmpty(professionalDetails, JsonKey.GROUP, userMap.remove(JsonKey.GROUP));
@@ -567,17 +565,16 @@ public class SSOUserCreateActor extends UserBaseActor {
     addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_ID, userMap.remove(JsonKey.EXTERNAL_ID));
 
     if (!professionalDetails.isEmpty()) {
-      professionalDetailsList.add(professionalDetails);
-      profileDetails.put(JsonKey.PROFESSIONAL_DETAILS, professionalDetailsList);
+      profileDetails.put(JsonKey.PROFESSIONAL_DETAILS, List.of(professionalDetails));
     }
     if (!additionalProperties.isEmpty()) {
       profileDetails.put(JsonKey.ADDITIONAL_PROPERTIES, additionalProperties);
     }
 
-    profileDetails.put(JsonKey.EMPLOYMENT_DETAILS, employmentDetails);
-    profileDetails.put(JsonKey.PROFILE_GROUP_STATUS, "NOT-VERIFIED");
-    profileDetails.put(JsonKey.PROFILE_DESIGNATION_STATUS, "NOT-VERIFIED");
-    profileDetails.put(JsonKey.PROFILE_STATUS, "NOT-VERIFIED");
+    profileDetails.put(JsonKey.EMPLOYMENT_DETAILS, Map.of(JsonKey.DEPARTMENT_NAME, userMap.getOrDefault(JsonKey.CHANNEL, "")));
+    profileDetails.put(JsonKey.PROFILE_GROUP_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
+    profileDetails.put(JsonKey.PROFILE_DESIGNATION_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
+    profileDetails.put(JsonKey.PROFILE_STATUS, JsonKey.PROFILE_STATUS_NOT_VERIFIED);
     profileDetails.put(JsonKey.MANDATORY_FIELDS_EXISTS, false);
 
     Map<String, String> ministryDetails = orgService.getMinistryInfoFromChannel(

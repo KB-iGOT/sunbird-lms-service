@@ -342,39 +342,44 @@ public class UserController extends BaseController {
                 httpRequest);
     }
 
-
-    public CompletionStage<Result> createSSOIntegrationUser(Http.Request httpRequest) throws JsonProcessingException {
-        Map<String, Object> requestMap = new ObjectMapper().readValue(
-                httpRequest.body().asJson().toString(), Map.class);
-        Map<String, Object> userMap = (Map<String, Object>) requestMap.get(JsonKey.REQUEST);
-        if (userMap.containsKey(JsonKey.ORG)) {
-            userMap.put(JsonKey.ORG_ID, userMap.remove(JsonKey.ORG));
-        }
-        if (userMap.containsKey(JsonKey.ROLE) && !userMap.containsKey(JsonKey.ROLES)) {
-            Object roleValue = userMap.remove(JsonKey.ROLE);
-            userMap.put(
-                    JsonKey.ROLES,
-                    roleValue instanceof List ? roleValue : Arrays.asList(String.valueOf(roleValue)));
-        }
-        userMap.put(JsonKey.SOURCE_CREATION_TYPE, JsonKey.SSO_INTEGRATION_USER_CREATE);
-        ObjectMapper objectMapper = new ObjectMapper();
-        JsonNode requestMapJsonNode = objectMapper.valueToTree(requestMap);
-        return handleRequest(
-                ssoUserCreateActor,
-                ActorOperations.CREATE_SSO_INTEGRATION_USER.getValue(),
-                requestMapJsonNode,
-                req -> {
-                    Request request = (Request) req;
-                    request.getRequest().put("sync", true);
-                    new UserRequestValidator().validateSSOIntegrationCreateUserRequest(request);
-                    request.getContext().put(JsonKey.VERSION, JsonKey.VERSION_4);
-                    return null;
-                },
-                null,
-                null,
-                true,
-                httpRequest);
+  public CompletionStage<Result> createSSOIntegrationUser(Http.Request httpRequest) throws JsonProcessingException {
+    if (httpRequest.body().asJson() == null) {
+      ProjectCommonException.throwClientErrorException(ResponseCode.invalidRequestData);
     }
+    Map<String, Object> requestMap = mapper.readValue(httpRequest.body().asJson().toString(), Map.class);
+    if (!(requestMap.get(JsonKey.REQUEST) instanceof Map)) {
+      ProjectCommonException.throwClientErrorException(
+          ResponseCode.mandatoryParamsMissing,
+          ProjectUtil.formatMessage(ResponseCode.mandatoryParamsMissing.getErrorMessage(), JsonKey.REQUEST));
+    }
+    Map<String, Object> userMap = (Map<String, Object>) requestMap.get(JsonKey.REQUEST);
+    if (userMap.containsKey(JsonKey.ORG)) {
+      userMap.put(JsonKey.ORG_ID, userMap.remove(JsonKey.ORG));
+    }
+    if (userMap.containsKey(JsonKey.ROLE) && !userMap.containsKey(JsonKey.ROLES)) {
+      Object roleValue = userMap.remove(JsonKey.ROLE);
+      userMap.put(
+          JsonKey.ROLES,
+          roleValue instanceof List ? roleValue : Arrays.asList(String.valueOf(roleValue)));
+    }
+    userMap.put(JsonKey.SOURCE_CREATION_TYPE, JsonKey.SSO_INTEGRATION_USER_CREATE);
+    JsonNode requestMapJsonNode = mapper.valueToTree(requestMap);
+    return handleRequest(
+        ssoUserCreateActor,
+        ActorOperations.CREATE_SSO_INTEGRATION_USER.getValue(),
+        requestMapJsonNode,
+        req -> {
+          Request request = (Request) req;
+          request.getRequest().put(JsonKey.SYNC, true);
+          new UserRequestValidator().validateSSOIntegrationCreateUserRequest(request);
+          request.getContext().put(JsonKey.VERSION, JsonKey.VERSION_4);
+          return null;
+        },
+        null,
+        null,
+        true,
+        httpRequest);
+  }
 
   public CompletionStage<Result> updateUser(Http.Request httpRequest) {
 

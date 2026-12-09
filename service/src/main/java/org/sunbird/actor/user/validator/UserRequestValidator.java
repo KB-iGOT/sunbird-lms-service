@@ -219,21 +219,12 @@ public class UserRequestValidator extends BaseRequestValidator {
       }
     }
 
-    if (StringUtils.isBlank((String) request.get(JsonKey.FIRST_NAME))) {
-      request.put(JsonKey.FIRST_NAME, deriveDefaultFirstName(request));
-    } else {
-      formatFirstName(userRequest);
-    }
+    validateParam(
+        (String) request.get(JsonKey.FIRST_NAME),
+        ResponseCode.mandatoryParamsMissing,
+        JsonKey.FIRST_NAME);
+    formatFirstName(userRequest);
     validatePassword((String) request.get(JsonKey.PASSWORD));
-  }
-
-  private String deriveDefaultFirstName(Map<String, Object> request) {
-    String email = (String) request.get(JsonKey.EMAIL);
-    if (StringUtils.isNotBlank(email) && email.contains("@")) {
-      return email.substring(0, email.indexOf('@'));
-    }
-    String phone = (String) request.get(JsonKey.PHONE);
-    return StringUtils.isNotBlank(phone) ? phone : "User";
   }
 
   public void validateUserLookupRequest(Request request) {

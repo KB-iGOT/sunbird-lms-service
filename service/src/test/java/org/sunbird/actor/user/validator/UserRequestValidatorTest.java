@@ -95,6 +95,7 @@ public class UserRequestValidatorTest {
     Request request = new Request();
     Map<String, Object> requestObj = new HashMap<>();
     requestObj.put(JsonKey.EMAIL, "ssouser@example.com");
+    requestObj.put(JsonKey.FIRST_NAME, "ssouser");
     requestObj.put(JsonKey.ORG_ID, "anyOrgId");
     requestObj.put(JsonKey.ROLES, new ArrayList<>(Arrays.asList(JsonKey.PUBLIC)));
     request.setRequest(requestObj);
@@ -241,19 +242,20 @@ public class UserRequestValidatorTest {
   }
 
   @Test
-  public void testValidateSSOIntegrationCreateUserRequestDerivesFirstNameFromEmailWhenMissing() {
+  public void testValidateSSOIntegrationCreateUserRequestFailureMissingFirstName() {
+    // firstName is mandatory - no fallback derivation from email/phone, matching the
+    // Parichay/NTPC/OilIndia precedent (validateUserCreateV3) which also requires it outright.
     Request request = initializeSSOIntegrationRequest();
-    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
-    assertEquals("ssouser", request.getRequest().get(JsonKey.FIRST_NAME));
-  }
-
-  @Test
-  public void testValidateSSOIntegrationCreateUserRequestDerivesFirstNameFromPhoneWhenEmailAbsent() {
-    Request request = initializeSSOIntegrationRequest();
-    request.getRequest().remove(JsonKey.EMAIL);
-    request.getRequest().put(JsonKey.PHONE, "9321234123");
-    userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
-    assertEquals("9321234123", request.getRequest().get(JsonKey.FIRST_NAME));
+    request.getRequest().remove(JsonKey.FIRST_NAME);
+    boolean exceptionThrown = false;
+    try {
+      userRequestValidator.validateSSOIntegrationCreateUserRequest(request);
+    } catch (ProjectCommonException e) {
+      exceptionThrown = true;
+      assertEquals(ResponseCode.CLIENT_ERROR.getResponseCode(), e.getErrorResponseCode());
+      assertEquals(ResponseCode.mandatoryParamsMissing.getErrorCode(), e.getErrorCode());
+    }
+    assertEquals(true, exceptionThrown);
   }
 
   @Test
