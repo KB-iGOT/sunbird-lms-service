@@ -30,7 +30,6 @@ import org.sunbird.service.user.impl.UserServiceImpl;
 import org.sunbird.telemetry.dto.TelemetryEnvKey;
 import org.sunbird.telemetry.util.TelemetryWriter;
 import org.sunbird.util.ProjectUtil;
-import org.sunbird.util.PropertiesCache;
 import org.sunbird.util.UserUtility;
 import org.sunbird.util.Util;
 import org.sunbird.util.search.FuzzySearchManager;
@@ -143,11 +142,13 @@ public class SearchHandlerActor extends BaseActor {
     Response response = new Response();
     response.put(JsonKey.RESPONSE, result);
     sender().tell(response, self());
-    generateSearchTelemetryEvent(searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext());
+    generateSearchTelemetryEvent(searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext(), null);
   }
 
   private void handleUserSearch(Request request, Map<String, Object> searchQueryMap,boolean isFieldsRestricted)
           throws Exception {
+    // Telemetry cdata is not a search parameter, so it is taken out before the query is built.
+    List<Map<String, Object>> cdata = getCdata(searchQueryMap.remove(JsonKey.CDATA));
     if (isFieldsRestricted) {
       searchQueryMap.put(JsonKey.FIELDS, Arrays.asList(ProjectUtil.getConfigValue(JsonKey.USER_PUBLIC_SEARCH_API_FIELDS).split(",")));
     }
@@ -230,7 +231,7 @@ public class SearchHandlerActor extends BaseActor {
     response.put(JsonKey.RESPONSE, result);
     sender().tell(response, self());
     generateSearchTelemetryEvent(
-        searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext());
+        searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext(), cdata);
   }
 
   private void updateUserSearchResponseWithOrgLevelRole(
@@ -572,7 +573,8 @@ public class SearchHandlerActor extends BaseActor {
   }
 
   private void generateSearchTelemetryEvent(
-      SearchDTO searchDto, String type, Map<String, Object> result, Map<String, Object> context) {
+      SearchDTO searchDto, String type, Map<String, Object> result, Map<String, Object> context,
+      List<Map<String, Object>> cdata) {
 
     Map<String, Object> params = new HashMap<>();
     params.put(JsonKey.TYPE, type);
@@ -580,35 +582,34 @@ public class SearchHandlerActor extends BaseActor {
     params.put(JsonKey.FILTERS, searchDto.getAdditionalProperties().get(JsonKey.FILTERS));
     params.put(JsonKey.SORT, searchDto.getSortBy());
     params.put(JsonKey.SIZE, result.get(JsonKey.COUNT));
-    params.put(JsonKey.TOPN, generateTopnResult(result)); // need to get topn value from
-    // response
+    params.put(JsonKey.TOPN, generateTopnResult(result));
+    if (CollectionUtils.isNotEmpty(cdata)) {
+      params.put(JsonKey.CDATA, cdata);
+    }
     Request req = new Request();
     req.setRequest(telemetryRequestForSearch(context, params));
     TelemetryWriter.write(req);
   }
 
-  private List<Map<String, Object>> generateTopnResult(Map<String, Object> result) {
-
+  /**
+   * Lists every user returned in the response as {identifier: userId}. Public search restricts
+   * fields to userId, so userId is read first with id as the fallback.
+   */
+  static List<Map<String, Object>> generateTopnResult(Map<String, Object> result) {
+    List<Map<String, Object>> topn = new ArrayList<>();
     List<Map<String, Object>> userMapList = (List<Map<String, Object>>) result.get(JsonKey.CONTENT);
-    Integer topN =
-        Integer.parseInt(PropertiesCache.getInstance().getProperty(JsonKey.SEARCH_TOP_N));
-
-    List<Map<String, Object>> list = new ArrayList<>();
-    if (topN < userMapList.size()) {
-      for (int i = 0; i < topN; i++) {
-        Map<String, Object> m = new HashMap<>();
-        m.put(JsonKey.ID, userMapList.get(i).get(JsonKey.ID));
-        list.add(m);
-      }
-    } else {
-
-      for (int i = 0; i < userMapList.size(); i++) {
-        Map<String, Object> m = new HashMap<>();
-        m.put(JsonKey.ID, userMapList.get(i).get(JsonKey.ID));
-        list.add(m);
+    if (userMapList == null) {
+      return topn;
+    }
+    for (Map<String, Object> userMap : userMapList) {
+      Object userId = userMap.get(JsonKey.USER_ID) != null ? userMap.get(JsonKey.USER_ID) : userMap.get(JsonKey.ID);
+      if (userId instanceof String && StringUtils.isNotBlank((String) userId)) {
+        Map<String, Object> identifier = new HashMap<>();
+        identifier.put(JsonKey.IDENTIFIER, userId);
+        topn.add(identifier);
       }
     }
-    return list;
+    return topn;
   }
 
   private static Map<String, Object> telemetryRequestForSearch(
@@ -739,5 +740,34 @@ public class SearchHandlerActor extends BaseActor {
 
       String parentPathId = sb.toString();
       filterMap.put(JsonKey.PARENT_PATH_ID, parentPathId);
+  }
+
+  /**
+   * Accepts cdata as a single {id, type} object or a list of them; entries without both id and type
+   * are dropped.
+   */
+  public static List<Map<String, Object>> getCdata(Object cdataObj) {
+    List<Object> entries = new ArrayList<>();
+    if (cdataObj instanceof List) {
+      entries.addAll((List<Object>) cdataObj);
+    } else if (cdataObj instanceof Map) {
+      entries.add(cdataObj);
+    }
+    List<Map<String, Object>> cdata = new ArrayList<>();
+    for (Object entry : entries) {
+      if (!(entry instanceof Map)) {
+        continue;
+      }
+      Object id = ((Map<String, Object>) entry).get(JsonKey.ID);
+      Object type = ((Map<String, Object>) entry).get(JsonKey.TYPE);
+      if (id instanceof String && type instanceof String
+              && StringUtils.isNotBlank((String) id) && StringUtils.isNotBlank((String) type)) {
+        Map<String, Object> item = new HashMap<>();
+        item.put(JsonKey.ID, id);
+        item.put(JsonKey.TYPE, type);
+        cdata.add(item);
+      }
+    }
+    return cdata;
   }
 }
