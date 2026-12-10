@@ -559,16 +559,23 @@ public class SSOUserCreateActor extends UserBaseActor {
     Map<String, Object> profileDetails = new HashMap<>();
     Map<String, Object> additionalProperties = new HashMap<>();
     Map<String, Object> professionalDetails = new HashMap<>();
+    Map<String, Object> personalDetails = new HashMap<>();
 
     addIfNotEmpty(professionalDetails, JsonKey.GROUP, userMap.remove(JsonKey.GROUP));
     addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_DESIGNATION, userMap.remove(JsonKey.EXTERNAL_DESIGNATION));
     addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_ID, userMap.remove(JsonKey.EXTERNAL_ID));
+    addIfNotEmpty(personalDetails, JsonKey.PRIMARY_EMAIL, userMap.get(JsonKey.EMAIL));
+    addIfNotEmpty(personalDetails, JsonKey.MOBILE, userMap.get(JsonKey.PHONE));
+    addIfNotEmpty(personalDetails, JsonKey.FIRST_NAME, userMap.get(JsonKey.FIRST_NAME));
 
     if (!professionalDetails.isEmpty()) {
       profileDetails.put(JsonKey.PROFESSIONAL_DETAILS, List.of(professionalDetails));
     }
     if (!additionalProperties.isEmpty()) {
       profileDetails.put(JsonKey.ADDITIONAL_PROPERTIES, additionalProperties);
+    }
+    if (!personalDetails.isEmpty()) {
+      profileDetails.put(JsonKey.PERSONAL_DETAILS, personalDetails);
     }
 
     profileDetails.put(JsonKey.EMPLOYMENT_DETAILS, Map.of(JsonKey.DEPARTMENT_NAME, userMap.getOrDefault(JsonKey.CHANNEL, "")));
