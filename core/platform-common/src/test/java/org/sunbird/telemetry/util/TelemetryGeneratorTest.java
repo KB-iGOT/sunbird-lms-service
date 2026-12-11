@@ -1,10 +1,15 @@
 package org.sunbird.telemetry.util;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.powermock.api.mockito.PowerMockito.mock;
 import static org.powermock.api.mockito.PowerMockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.AfterClass;
@@ -83,6 +88,22 @@ public class TelemetryGeneratorTest {
   public void testSearch() {
     String audit = TelemetryGenerator.search(context, params);
     assertNotNull(audit);
+  }
+
+  @Test
+  public void testSearchWithCdata() throws Exception {
+    Map<String, Object> cdataEntry = new HashMap<>();
+    cdataEntry.put(JsonKey.ID, "session-1");
+    cdataEntry.put(JsonKey.TYPE, "global-search");
+    params.put(JsonKey.CDATA, Arrays.asList(cdataEntry));
+    String search = TelemetryGenerator.search(context, params);
+    Map<String, Object> event = new ObjectMapper().readValue(search, Map.class);
+    List<Map<String, Object>> cdata =
+        (List<Map<String, Object>>) ((Map<String, Object>) event.get(JsonKey.CONTEXT)).get(JsonKey.CDATA);
+    assertEquals(2, cdata.size());
+    assertEquals("Request", cdata.get(0).get(JsonKey.TYPE));
+    assertEquals(cdataEntry, cdata.get(1));
+    assertFalse(((Map<String, Object>) event.get(JsonKey.EDATA)).containsKey(JsonKey.CDATA));
   }
 
   @Test
