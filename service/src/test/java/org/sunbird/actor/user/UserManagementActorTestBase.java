@@ -156,6 +156,8 @@ public abstract class UserManagementActorTestBase {
         .thenReturn("anyId");
     when(orgService.getRootOrgIdFromChannel(Mockito.anyString(), Mockito.any()))
         .thenReturn("rootOrgId");
+    when(orgService.getRootOrgIdFromChannelV2(Mockito.anyString(), Mockito.any()))
+        .thenReturn("rootOrgId");
 
     PowerMockito.mockStatic(UserServiceImpl.class);
     userService = mock(UserServiceImpl.class);
