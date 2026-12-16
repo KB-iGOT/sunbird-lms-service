@@ -101,7 +101,6 @@ public final class JsonKey {
     public static final String ES_SERVICE = "Elastic search service";
     public static final String ES_USER_SERVICE = "User Elastic search service";
     public static final String EXISTS = "exists";
-    public static final String EXTERNAL_ID = "externalId";
     public static final String FACETS = "facets";
     public static final String FAILED = "FAILED";
     public static final String FAILURE_RESULT = "failureResult";
