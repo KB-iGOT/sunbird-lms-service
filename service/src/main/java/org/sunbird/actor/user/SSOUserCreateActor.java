@@ -563,7 +563,7 @@ public class SSOUserCreateActor extends UserBaseActor {
 
     addIfNotEmpty(professionalDetails, JsonKey.GROUP, userMap.remove(JsonKey.GROUP));
     addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_DESIGNATION, userMap.remove(JsonKey.EXTERNAL_DESIGNATION));
-    addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_ID, userMap.remove(JsonKey.EXTERNAL_ID));
+    addIfNotEmpty(additionalProperties, JsonKey.EXTERNAL_SYSTEM_ID, userMap.remove(JsonKey.EXTERNAL_SYSTEM_ID));
     addIfNotEmpty(personalDetails, JsonKey.PRIMARY_EMAIL, userMap.get(JsonKey.EMAIL));
     addIfNotEmpty(personalDetails, JsonKey.MOBILE, userMap.get(JsonKey.PHONE));
     addIfNotEmpty(personalDetails, JsonKey.FIRST_NAME, userMap.get(JsonKey.FIRST_NAME));
