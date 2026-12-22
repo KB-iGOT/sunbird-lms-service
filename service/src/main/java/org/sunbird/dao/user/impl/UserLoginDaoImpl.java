@@ -38,7 +38,8 @@ public class UserLoginDaoImpl implements UserLoginDao {
             Map<String, Object> userLoginMap = new HashMap<>();
             Timestamp currentTimestamp = Timestamp.from(Instant.now());
             userLoginMap.put(JsonKey.CONSENT_USER_ID, userId);
-            userLoginMap.put(JsonKey.FIRST_LOGIN, currentTimestamp);
+            // first_login is left empty: it is set by the first /v1/user/login, which treats an
+            // empty first_login as "never logged in" (onboarding event, welcome greeting).
             userLoginMap.put(JsonKey.LAST_LOGIN, currentTimestamp);
 
             cassandraOperation.insertRecord(
