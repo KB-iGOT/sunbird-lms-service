@@ -1,6 +1,8 @@
 package org.sunbird.actor.organisation;
 
 import static akka.testkit.JavaTestKit.duration;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.powermock.api.mockito.PowerMockito.*;
 
@@ -20,6 +22,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 import org.powermock.api.mockito.PowerMockito;
+import org.powermock.reflect.Whitebox;
+import org.sunbird.dao.organisation.impl.OrgDaoImpl;
+import org.sunbird.service.organisation.impl.OrgServiceImpl;
 import org.powermock.core.classloader.annotations.PowerMockIgnore;
 import org.powermock.core.classloader.annotations.PrepareForTest;
 import org.powermock.modules.junit4.PowerMockRunner;
@@ -216,6 +221,44 @@ public class OrgManagementActorTest {
     boolean result =
         testScenario(getRequest(req, ActorOperations.GET_ORG_DETAILS.getValue()), null);
     assertTrue(result);
+  }
+
+  @Test
+  public void testGetOrgDetailsResponseIsEnrichedOnce() {
+    Response orgRow = new Response();
+    Map<String, Object> row = new HashMap<>();
+    row.put(JsonKey.ID, "orgId");
+    row.put(JsonKey.CHANNEL, "channel1");
+    row.put(JsonKey.CONTACT_DETAILS, "[{\"phone\":\"1234\"}]");
+    List<Map<String, Object>> rows = new ArrayList<>();
+    rows.add(row);
+    orgRow.put(JsonKey.RESPONSE, rows);
+    when(cassandraOperation.getRecordById(
+            Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any()))
+        .thenReturn(orgRow);
+    // OrgServiceImpl and OrgDaoImpl are singletons holding the Cassandra handle of the first
+    // test that built them: rebuild them on this test's mock, and drop them again afterwards.
+    resetOrgSingletons();
+    try {
+      Map<String, Object> req = new HashMap<>();
+      req.put(JsonKey.ORGANISATION_ID, "orgId");
+      TestKit probe = new TestKit(system);
+      ActorRef subject = system.actorOf(props);
+      subject.tell(getRequest(req, ActorOperations.GET_ORG_DETAILS.getValue()), probe.getRef());
+      Response res = probe.expectMsgClass(duration("100 second"), Response.class);
+      Map<String, Object> org = (Map<String, Object>) res.getResult().get(JsonKey.RESPONSE);
+      assertEquals("orgId", org.get(JsonKey.HASHTAGID));
+      assertEquals("channel1", org.get(JsonKey.CHANNEL));
+      assertFalse(org.containsKey(JsonKey.CONTACT_DETAILS));
+      assertEquals(false, org.get(JsonKey.IS_CCA));
+    } finally {
+      resetOrgSingletons();
+    }
+  }
+
+  private static void resetOrgSingletons() {
+    Whitebox.setInternalState(OrgServiceImpl.class, "orgService", (Object) null);
+    Whitebox.setInternalState(OrgDaoImpl.class, "orgDao", (Object) null);
   }
 
   @Ignore
