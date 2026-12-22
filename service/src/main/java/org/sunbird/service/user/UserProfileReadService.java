@@ -349,7 +349,10 @@ public class UserProfileReadService {
   }
 
   private void addFlagValue(Map<String, Object> userDetails) {
-    int flagsValue = Integer.parseInt(userDetails.get(JsonKey.FLAGS_VALUE).toString());
+    // A user row with no flagsvalue threw a NullPointerException here: the read returned 500 and
+    // uiproxy logged the user out. No flags set is the same as 0.
+    Object rawFlags = userDetails.get(JsonKey.FLAGS_VALUE);
+    int flagsValue = rawFlags == null ? 0 : Integer.parseInt(rawFlags.toString());
     Map<String, Boolean> userFlagMap = UserFlagUtil.assignUserFlagValues(flagsValue);
     userDetails.putAll(userFlagMap);
   }
