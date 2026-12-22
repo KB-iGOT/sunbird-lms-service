@@ -501,6 +501,104 @@ public class UserProfileReadServiceTest {
         Mockito.anyString(), Mockito.any(), Mockito.anyMap(), Mockito.anyString(), Mockito.anyInt());
   }
 
+  // ---------- getUserLoggedInDetails (web) ----------
+
+  /** user row from sunbird.user (with an optional legacy first_login) and the user_logins row. */
+  private CassandraOperation mockWebLogin(Object legacyUserFirstLogin, Map<String, Object> loginRow) {
+    CassandraOperation cassandra = mockUserLogins(loginRow);
+    Map<String, Object> userRow = new HashMap<>();
+    userRow.put(JsonKey.ID, "user-1");
+    userRow.put(JsonKey.CREATED_BY, "admin-1");
+    if (legacyUserFirstLogin != null) userRow.put(JsonKey.FIRST_LOGIN, legacyUserFirstLogin);
+    Response userResponse = new Response();
+    List<Map<String, Object>> users = new ArrayList<>();
+    users.add(userRow);
+    userResponse.put(JsonKey.RESPONSE, users);
+    when(cassandra.getRecordsByProperties(
+            Mockito.anyString(), Mockito.eq(JsonKey.USER), Mockito.anyMap(), Mockito.any()))
+        .thenReturn(userResponse);
+    return cassandra;
+  }
+
+  @Test
+  public void webFirstLoginSetsBothDatesAndSendsEventWithRealUserId() throws Exception {
+    CassandraOperation cassandra = mockWebLogin(null, null);
+    PowerMockito.mockStatic(org.sunbird.kafka.InstructionEventGenerator.class);
+
+    Response response = new UserProfileReadService().getUserLoggedInDetails(mobileLoginRequest());
+
+    Assert.assertNotNull(response.get(JsonKey.FIRST_LOGIN));
+    Assert.assertEquals(response.get(JsonKey.FIRST_LOGIN), response.get(JsonKey.LAST_LOGIN));
+    Mockito.verify(cassandra).upsertRecord(
+        Mockito.anyString(), Mockito.eq(JsonKey.USER_LOGIN),
+        Mockito.argThat(m -> m.get(JsonKey.FIRST_LOGIN) != null && m.get(JsonKey.LAST_LOGIN) != null),
+        Mockito.any());
+    PowerMockito.verifyStatic(org.sunbird.kafka.InstructionEventGenerator.class, Mockito.times(1));
+    org.sunbird.kafka.InstructionEventGenerator.userUpdateEvent(
+        Mockito.anyString(), Mockito.any(),
+        Mockito.argThat(m -> "user-1".equals(m.get(JsonKey.USER_ID))));
+  }
+
+  @Test
+  public void webFirstLoginOfSsoCreatedUserIsFirstLogin() throws Exception {
+    // SSO user creation writes a user_logins row with last_login only (no first_login).
+    Map<String, Object> createdRow = new HashMap<>();
+    createdRow.put(JsonKey.LAST_LOGIN, new java.sql.Timestamp(5000L));
+    CassandraOperation cassandra = mockWebLogin(null, createdRow);
+    PowerMockito.mockStatic(org.sunbird.kafka.InstructionEventGenerator.class);
+
+    Response response = new UserProfileReadService().getUserLoggedInDetails(mobileLoginRequest());
+
+    Assert.assertNotNull(response.get(JsonKey.FIRST_LOGIN));
+    Assert.assertEquals(response.get(JsonKey.FIRST_LOGIN), response.get(JsonKey.LAST_LOGIN));
+    PowerMockito.verifyStatic(org.sunbird.kafka.InstructionEventGenerator.class, Mockito.times(1));
+    org.sunbird.kafka.InstructionEventGenerator.userUpdateEvent(
+        Mockito.anyString(), Mockito.any(),
+        Mockito.argThat(m -> "user-1".equals(m.get(JsonKey.USER_ID))));
+  }
+
+  @Test
+  public void webLaterLoginKeepsFirstLoginFromUserLoginsAndSendsNoEvent() throws Exception {
+    java.sql.Timestamp first = new java.sql.Timestamp(1000L);
+    Map<String, Object> loginRow = new HashMap<>();
+    loginRow.put(JsonKey.FIRST_LOGIN, first);
+    CassandraOperation cassandra = mockWebLogin(null, loginRow);
+    PowerMockito.mockStatic(org.sunbird.kafka.InstructionEventGenerator.class);
+
+    Response response = new UserProfileReadService().getUserLoggedInDetails(mobileLoginRequest());
+
+    Assert.assertEquals(first, response.get(JsonKey.FIRST_LOGIN));
+    Assert.assertNotEquals(first, response.get(JsonKey.LAST_LOGIN));
+    Assert.assertEquals(false, response.get(JsonKey.SELF_REGISTRATION));
+    Mockito.verify(cassandra).upsertRecord(
+        Mockito.anyString(), Mockito.eq(JsonKey.USER_LOGIN),
+        Mockito.argThat(m -> first.equals(m.get(JsonKey.FIRST_LOGIN)) && m.get(JsonKey.LAST_LOGIN) != null),
+        Mockito.any());
+    PowerMockito.verifyStatic(org.sunbird.kafka.InstructionEventGenerator.class, Mockito.never());
+    org.sunbird.kafka.InstructionEventGenerator.userUpdateEvent(
+        Mockito.anyString(), Mockito.any(), Mockito.anyMap());
+  }
+
+  @Test
+  public void webLoginOfLegacyUserCopiesUserFirstLoginAndSendsNoEvent() throws Exception {
+    java.sql.Timestamp legacy = new java.sql.Timestamp(2000L);
+    Map<String, Object> mobileOnlyRow = new HashMap<>();
+    mobileOnlyRow.put(JsonKey.MOBILE_FIRST_LOGIN, new java.sql.Timestamp(3000L));
+    CassandraOperation cassandra = mockWebLogin(legacy, mobileOnlyRow);
+    PowerMockito.mockStatic(org.sunbird.kafka.InstructionEventGenerator.class);
+
+    Response response = new UserProfileReadService().getUserLoggedInDetails(mobileLoginRequest());
+
+    Assert.assertEquals(legacy, response.get(JsonKey.FIRST_LOGIN));
+    Mockito.verify(cassandra).upsertRecord(
+        Mockito.anyString(), Mockito.eq(JsonKey.USER_LOGIN),
+        Mockito.argThat(m -> legacy.equals(m.get(JsonKey.FIRST_LOGIN))),
+        Mockito.any());
+    PowerMockito.verifyStatic(org.sunbird.kafka.InstructionEventGenerator.class, Mockito.never());
+    org.sunbird.kafka.InstructionEventGenerator.userUpdateEvent(
+        Mockito.anyString(), Mockito.any(), Mockito.anyMap());
+  }
+
   @Test(expected = ProjectCommonException.class)
   public void mobileLoginWithoutUserIdThrows() throws Exception {
     mockUserLogins(null);

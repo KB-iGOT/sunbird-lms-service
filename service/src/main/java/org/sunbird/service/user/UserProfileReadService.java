@@ -800,31 +800,33 @@ public class UserProfileReadService {
                         userDetailsMap.putIfAbsent(key.toLowerCase(), value)
                 )
         );
+      // Since 4.8.36 login times live in sunbird.user_logins; user.first_login only holds the
+      // value for users who logged in before that. The old check looked at user.first_login only,
+      // so every later login was treated as a first login (first_login overwritten, Kafka event
+      // sent every time, with a null userId).
+      Object firstLogin = getWebFirstLogin(userId, actorMessage.getRequestContext());
+      if (firstLogin == null) {
+        firstLogin = userDetailsMap.get(JsonKey.FIRST_LOGIN);
+      }
+      Timestamp now = new Timestamp(System.currentTimeMillis());
       Map<String, Object> map = new HashMap<>();
-      if (userDetailsMap.get("first_login") == null) {
-        map.put(JsonKey.CONSENT_USER_ID, userId);
-        map.put(JsonKey.LAST_LOGIN, new Timestamp(Calendar.getInstance().getTime().getTime()));
-        map.put(JsonKey.FIRST_LOGIN, new Timestamp(Calendar.getInstance().getTime().getTime()));
+      map.put(JsonKey.CONSENT_USER_ID, userId);
+      map.put(JsonKey.LAST_LOGIN, now);
+      if (firstLogin == null) {
+        map.put(JsonKey.FIRST_LOGIN, now);
         cassandraOperation.upsertRecord(JsonKey.SUNBIRD, JsonKey.USER_LOGIN, map, actorMessage.getRequestContext());
         UserInfoCache.evictFields(userId, UserInfoCache.FIELD_LOGIN);
-        Map<String, Object> dataMap = new HashMap<>();
-        Map<String, Object> requestMap = new HashMap<>();
-        requestMap.put(JsonKey.ID, map.get(JsonKey.CONSENT_USER_ID));
-        requestMap.put(JsonKey.LAST_LOGIN, map.get(JsonKey.LAST_LOGIN));
-        requestMap.put(JsonKey.FIRST_LOGIN, map.get(JsonKey.FIRST_LOGIN));
-        requestMap.put(JsonKey.SELF_REGISTRATION, userDetailsMap.get(JsonKey.CREATEDBY) == null);
-        dataMap.put(JsonKey.EDATA, requestMap);
         String onboardUserOnFirstLogin = ProjectUtil.getConfigValue("kafka_topic_name_user_profile_update");
         Map<String, String> userUpdateMap = new HashMap<>();
-        userUpdateMap.put(JsonKey.USER_ID,(String)map.get(JsonKey.ID));
+        userUpdateMap.put(JsonKey.USER_ID, userId);
         InstructionEventGenerator.userUpdateEvent("", onboardUserOnFirstLogin, userUpdateMap);
       } else {
-            map.put(JsonKey.CONSENT_USER_ID, userId);
-            map.put(JsonKey.LAST_LOGIN, new Timestamp(Calendar.getInstance().getTime().getTime()));
-            cassandraOperation.upsertRecord(JsonKey.SUNBIRD, JsonKey.USER_LOGIN, map, actorMessage.getRequestContext());
+        // Keeps the real first login date; also copies a pre-4.8.36 user.first_login into
+        // user_logins, where every reader now looks for it.
+        map.put(JsonKey.FIRST_LOGIN, firstLogin);
+        cassandraOperation.upsertRecord(JsonKey.SUNBIRD, JsonKey.USER_LOGIN, map, actorMessage.getRequestContext());
         UserInfoCache.evictFields(userId, UserInfoCache.FIELD_LOGIN);
-            map.put(JsonKey.FIRST_LOGIN,userDetailsMap.get(JsonKey.FIRST_LOGIN));
-        }
+      }
         response.put(JsonKey.FIRST_LOGIN,map.get(JsonKey.FIRST_LOGIN));
         response.put(JsonKey.LAST_LOGIN,map.get(JsonKey.LAST_LOGIN));
         response.put(JsonKey.CONSENT_USER_ID,userId);
@@ -832,6 +834,17 @@ public class UserProfileReadService {
         return response;
     }
 
+
+  /** first_login of the web login from sunbird.user_logins, or null if the user has none. */
+  private Object getWebFirstLogin(String userId, RequestContext context) {
+    Response loginResponse =
+        cassandraOperation.getRecordsByProperty(
+            JsonKey.SUNBIRD, JsonKey.USER_LOGIN, JsonKey.CONSENT_USER_ID,
+            Collections.singletonList(userId), context);
+    List<Map<String, Object>> loginList =
+        (List<Map<String, Object>>) loginResponse.get(JsonKey.RESPONSE);
+    return CollectionUtils.isNotEmpty(loginList) ? loginList.get(0).get(JsonKey.FIRST_LOGIN) : null;
+  }
 
   protected void calculateProfileCompletionPercentage(Map<String, Object> profileData,
                                                         String userId, RequestContext requestContext) {
