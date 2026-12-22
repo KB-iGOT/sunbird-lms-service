@@ -478,9 +478,9 @@ public class OrganisationManagementActor extends BaseActor {
 
     orgValidator.validateOrgRequest(request, actorMessage.getRequestContext());
     String orgId = (String) request.get(JsonKey.ORGANISATION_ID);
+    // getOrgById already sets hashTagId, adds the default fields and removes contactDetail.
     Map<String, Object> result = orgService.getOrgById(orgId, actorMessage.getRequestContext());
     if (MapUtils.isNotEmpty(result)) {
-      result.put(JsonKey.HASHTAGID, result.get(JsonKey.ID));
       if (null != result.get(JsonKey.ORGANISATION_TYPE)) {
         int orgType = (int) result.get(JsonKey.ORGANISATION_TYPE);
         if(orgType == OrgTypeValidator.getInstance().getValueByType(JsonKey.ORG_TYPE_NGO)){
@@ -499,9 +499,7 @@ public class OrganisationManagementActor extends BaseActor {
               ResponseCode.resourceNotFound.getErrorMessage(), JsonKey.ORGANISATION),
           ResponseCode.RESOURCE_NOT_FOUND.getResponseCode());
     }
-    result.putAll(Util.getOrgDefaultValue());
     result.computeIfAbsent(JsonKey.IS_CCA, k -> false);
-    result.remove(JsonKey.CONTACT_DETAILS);
     Response response = new Response();
     response.put(JsonKey.RESPONSE, result);
     sender().tell(response, self());
