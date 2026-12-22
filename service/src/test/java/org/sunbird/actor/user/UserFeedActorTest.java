@@ -80,7 +80,13 @@ public class UserFeedActorTest {
             HttpClientUtil.patch(
                 Mockito.anyString(), Mockito.anyString(), Mockito.anyMap(), Mockito.any()))
         .thenReturn(jsonStr);
-    PowerMockito.when(HttpClientUtil.get(Mockito.anyString(), Mockito.anyMap(), Mockito.any()))
+    PowerMockito.when(
+            HttpClientUtil.get(
+                Mockito.anyString(),
+                Mockito.anyMap(),
+                Mockito.any(),
+                Mockito.eq(2000),
+                Mockito.eq(3000)))
         .thenReturn(getUserFeedData());
   }
 

@@ -612,6 +612,10 @@ public final class JsonKey {
     public static final String NOTIFICATION_SERVICE_V2_SEND_URL = "notification_service_v2_send_url";
     public static final String NOTIFICATION_SERVICE_V1_UPDATE_URL = "notification_service_v1_update_url";
     public static final String NOTIFICATION_SERVICE_V1_READ_URL = "notification_service_v1_read_url";
+    public static final String NOTIFICATION_SERVICE_READ_CONNECT_TIMEOUT_MS =
+        "notification_service_read_connect_timeout_ms";
+    public static final String NOTIFICATION_SERVICE_READ_TIMEOUT_MS =
+        "notification_service_read_timeout_ms";
     public static final String NOTIFICATION_SERVICE_V1_DELETE_URL = "notification_service_v1_delete_url";
     public static final String CHANNEL_REGISTRATION_DISABLED = "channel_registration_disabled";
     public static final String USER_CONSENT_TEXT = "user consent";
