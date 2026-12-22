@@ -151,6 +151,7 @@ public class SearchHandlerActor extends BaseActor {
     List<Map<String, Object>> cdata = getCdata(searchQueryMap.remove(JsonKey.CDATA));
     if (isFieldsRestricted) {
       searchQueryMap.put(JsonKey.FIELDS, Arrays.asList(ProjectUtil.getConfigValue(JsonKey.USER_PUBLIC_SEARCH_API_FIELDS).split(",")));
+      setPublicSearchQueryFields(searchQueryMap);
     }
     String searchVersion = request.getOperation();
     if (searchVersion.equalsIgnoreCase(ActorOperations.USER_SEARCH.getValue())) {
@@ -234,6 +235,25 @@ public class SearchHandlerActor extends BaseActor {
         searchDto, ProjectUtil.EsType.user.getTypeName(), result, request.getContext(), cdata);
   }
 
+  /**
+   * Public search: unless the request names its own queryFields, match the free text only against
+   * user_public_search_query_fields. Empty config keeps the old behaviour (all fields).
+   */
+  private void setPublicSearchQueryFields(Map<String, Object> searchQueryMap) {
+    String configured = ProjectUtil.getConfigValue(JsonKey.USER_PUBLIC_SEARCH_QUERY_FIELDS);
+    if (StringUtils.isBlank(configured) || searchQueryMap.containsKey(JsonKey.QUERY_FIELDS)) {
+      return;
+    }
+    List<String> queryFields =
+        Arrays.stream(configured.split(","))
+            .map(String::trim)
+            .filter(StringUtils::isNotBlank)
+            .collect(Collectors.toList());
+    if (!queryFields.isEmpty()) {
+      searchQueryMap.put(JsonKey.QUERY_FIELDS, queryFields);
+    }
+  }
+
   private void updateUserSearchResponseWithOrgLevelRole(
       Map<String, Object> userMap, RequestContext context) {
     try {
@@ -241,13 +261,17 @@ public class SearchHandlerActor extends BaseActor {
       List<Map<String, Object>> organisations =
           (List<Map<String, Object>>) userMap.get(JsonKey.ORGANISATIONS);
       Map<String, Map<String, Object>> userOrgIdMap = new HashMap<>();
-      organisations
-          .stream()
-          .forEach(
-              org -> {
-                org.put(JsonKey.ROLES, new ArrayList<String>());
-                userOrgIdMap.put((String) org.get(JsonKey.ORGANISATION_ID), org);
-              });
+      // Public search does not return organisations: it used to throw here and log an ERROR
+      // stack trace for every result.
+      if (CollectionUtils.isNotEmpty(organisations)) {
+        organisations
+            .stream()
+            .forEach(
+                org -> {
+                  org.put(JsonKey.ROLES, new ArrayList<String>());
+                  userOrgIdMap.put((String) org.get(JsonKey.ORGANISATION_ID), org);
+                });
+      }
       if (CollectionUtils.isNotEmpty(roles)) {
         roles
             .stream()
