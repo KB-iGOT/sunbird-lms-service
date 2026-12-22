@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.sunbird.exception.ProjectCommonException;
 import org.sunbird.exception.ResponseCode;
 import org.sunbird.http.HttpClientUtil;
@@ -106,11 +107,14 @@ public class NotificationServiceClient {
         "NotificationServiceClient:readV1Notification :: calling notification service URL :"
             + serviceUrl);
     try {
+      // Own timeouts: without them a slow notification service held the Home feed for 10 s+.
       String responseStr =
           HttpClientUtil.get(
               serviceUrl + "/" + reqObj.getRequest().get(JsonKey.USER_ID),
               getHeader(context),
-              context);
+              context,
+              getTimeoutMs(JsonKey.NOTIFICATION_SERVICE_READ_CONNECT_TIMEOUT_MS, 2000),
+              getTimeoutMs(JsonKey.NOTIFICATION_SERVICE_READ_TIMEOUT_MS, 3000));
       Response response = mapper.readValue(responseStr, Response.class);
       return response;
     } catch (Exception ex) {
@@ -147,6 +151,11 @@ public class NotificationServiceClient {
     }
 
     return null;
+  }
+
+  private int getTimeoutMs(String key, int defaultMs) {
+    int value = NumberUtils.toInt(PropertiesCache.getInstance().readProperty(key), defaultMs);
+    return value > 0 ? value : defaultMs;
   }
 
   private String getServiceApiUrl(String serviceUrlKey) {

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.collections.MapUtils;
 import org.apache.http.*;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpDelete;
@@ -72,9 +73,40 @@ public class HttpClientUtil {
   }
 
   public static String get(String requestURL, Map<String, String> headers, RequestContext context) {
+    return get(requestURL, headers, context, null);
+  }
+
+  /**
+   * GET with its own timeouts, for calls where a slow upstream must not hold the request for long.
+   * The read timeout is the longest wait for data on the socket. On a timeout this returns "",
+   * like any other failure of {@link #get(String, Map, RequestContext)}.
+   *
+   * @param connectTimeoutMs time to get a pooled connection and to connect, in milliseconds
+   * @param readTimeoutMs socket read timeout, in milliseconds
+   */
+  public static String get(
+      String requestURL,
+      Map<String, String> headers,
+      RequestContext context,
+      int connectTimeoutMs,
+      int readTimeoutMs) {
+    RequestConfig config =
+        RequestConfig.custom()
+            .setConnectionRequestTimeout(connectTimeoutMs)
+            .setConnectTimeout(connectTimeoutMs)
+            .setSocketTimeout(readTimeoutMs)
+            .build();
+    return get(requestURL, headers, context, config);
+  }
+
+  private static String get(
+      String requestURL, Map<String, String> headers, RequestContext context, RequestConfig config) {
     CloseableHttpResponse response = null;
     try {
       HttpGet httpGet = new HttpGet(requestURL);
+      if (config != null) {
+        httpGet.setConfig(config);
+      }
       if (MapUtils.isNotEmpty(headers)) {
         for (Map.Entry<String, String> entry : headers.entrySet()) {
           httpGet.addHeader(entry.getKey(), entry.getValue());
@@ -205,7 +237,7 @@ public class HttpClientUtil {
       if (null != httpEntity) {
         byte[] bytes = EntityUtils.toByteArray(httpEntity);
         String resp = new String(bytes);
-        logger.info(context, "Got response from " + method + " call : " + resp);
+        logger.debug(context, "Got response from " + method + " call : " + resp);
         return resp;
       } else {
         return "";
